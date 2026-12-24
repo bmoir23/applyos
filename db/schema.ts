@@ -666,6 +666,22 @@ export const workflowRuns = pgTable("workflow_runs", {
   index("workflow_runs_user_status_idx").on(table.userId, table.status),
 ]);
 
+/** Public hiring-signal heatmap snapshots for shareable LinkedIn infographics. */
+export const heatmapSnapshots = pgTable("heatmap_snapshots", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  slug: varchar("slug", { length: 160 }).notNull().unique(),
+  paramsJson: jsonb("params_json").$type<Record<string, unknown>>().notNull(),
+  matrixJson: jsonb("matrix_json").$type<Record<string, unknown>>().notNull(),
+  takeawaysJson: jsonb("takeaways_json")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+}, (table) => [
+  uniqueIndex("heatmap_snapshots_slug_unique").on(table.slug),
+]);
+
 export const agentEvents = pgTable("agent_events", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),

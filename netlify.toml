@@ -22,6 +22,13 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
+# Embeddable heatmap badges point back to applyos.me and must be iframeable.
+[[headers]]
+  for = "/embed/*"
+  [headers.values]
+    X-Frame-Options = "ALLOWALL"
+    Content-Security-Policy = "frame-ancestors *"
+
 [context.production.environment]
   NODE_ENV = "production"
 

@@ -9,6 +9,11 @@ export function MarketingHeader() {
       <Link href="/" className="text-lg font-semibold tracking-tight">
         ApplyOS
       </Link>
+      <nav className="hidden items-center gap-4 text-sm text-muted-foreground sm:flex">
+        <Link href="/heatmap" className="hover:text-foreground">
+          Hiring heatmap
+        </Link>
+      </nav>
       <div className="flex items-center gap-2">
         <Show when="signed-out">
           <SignInButton mode="modal">

@@ -42,6 +42,13 @@ export default function MarketingHomePage() {
           >
             Sign in
           </Button>
+          <Button
+            render={<Link href="/heatmap" />}
+            variant="outline"
+            size="lg"
+          >
+            Hiring heatmap
+          </Button>
         </div>
         <ul className="grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
           <li>Crawl career pages you choose</li>

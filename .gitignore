@@ -54,3 +54,6 @@ env.local
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local heatmap snapshot fallback
+/.data/
