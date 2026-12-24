@@ -89,19 +89,30 @@ function renderSvgCell(
   const nLabel = cell.lowSample ? `n=${cell.n} low` : `n=${cell.n}`;
   if (cell.indicator === "posting_cadence" && cell.activity) {
     const max = Math.max(...cell.activity.buckets.map((bucket) => bucket.value), 1);
-    const barW = Math.max(4, (colW - 28) / 7 - 2);
+    const innerTop = y + 10;
+    const innerBottom = y + rowH - 10;
+    const labelBlock = cell.lowSample ? 40 : 28;
+    const barBand = Math.max(16, Math.min(26, innerBottom - innerTop - labelBlock - 8));
+    const barBottom = innerTop + barBand;
+    const barW = Math.max(3, (colW - 28) / 7 - 2);
     const bars = cell.activity.buckets
       .map((bucket, index) => {
-        const barH = Math.max(3, (bucket.value / max) * Math.min(22, rowH / 3));
-        const bx = x + 12 + index * (barW + 2);
-        const by = y + rowH / 2 - 6 - barH;
+        const barH = Math.max(3, (bucket.value / max) * barBand);
+        const bx = x + 14 + index * (barW + 2);
+        const by = barBottom - barH;
         return `<rect x="${bx}" y="${by}" width="${barW}" height="${barH}" rx="1" fill="${foreground}" opacity="0.85" />`;
       })
       .join("");
+    const peakY = barBottom + 16;
+    const nY = peakY + 14;
+    const lowSampleText = cell.lowSample
+      ? `<text x="${x + colW / 2}" y="${nY + 12}" text-anchor="middle" fill="${warn}" font-size="10" font-family="DejaVu Sans, sans-serif">low sample</text>`
+      : "";
     return `
       ${bars}
-      <text x="${x + colW / 2}" y="${y + rowH / 2 + 10}" text-anchor="middle" fill="${foreground}" font-size="11" font-family="DejaVu Sans, sans-serif">Peak ${escapeXml(cell.activity.peakLabel)}</text>
-      <text x="${x + colW / 2}" y="${y + rowH / 2 + 24}" text-anchor="middle" fill="${nColor}" font-size="10" font-family="DejaVu Sans, sans-serif">${escapeXml(nLabel)}</text>
+      <text x="${x + colW / 2}" y="${peakY}" text-anchor="middle" fill="${foreground}" font-size="11" font-family="DejaVu Sans, sans-serif">Peak ${escapeXml(cell.activity.peakLabel)}</text>
+      <text x="${x + colW / 2}" y="${nY}" text-anchor="middle" fill="${nColor}" font-size="10" font-family="DejaVu Sans, sans-serif">n=${cell.n}</text>
+      ${lowSampleText}
     `;
   }
 

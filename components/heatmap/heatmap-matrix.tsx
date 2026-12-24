@@ -32,7 +32,16 @@ export function HeatmapMatrixView({
     );
   }
 
-  const minWidth = 168 + matrix.columnMeta.length * 108;
+  const hasCadence = matrix.columnMeta.some(
+    (column) => column.id === "posting_cadence",
+  );
+  const minWidth =
+    168 +
+    matrix.columnMeta.reduce(
+      (width, column) =>
+        width + (column.id === "posting_cadence" ? 132 : 108),
+      0,
+    );
 
   return (
     <div
@@ -72,7 +81,9 @@ export function HeatmapMatrixView({
             {matrix.columnMeta.map((column) => (
               <th
                 key={column.id}
-                className="min-w-[6.5rem] px-1 py-2 text-center font-medium whitespace-nowrap"
+                className={`${
+                  column.id === "posting_cadence" ? "min-w-[8rem]" : "min-w-[6.5rem]"
+                } px-1 py-2 text-center font-medium whitespace-nowrap`}
                 title={column.description}
               >
                 {INDICATOR_META[column.id].shortLabel}
@@ -97,7 +108,9 @@ export function HeatmapMatrixView({
                 return (
                   <td key={cell.indicator} className="p-0 align-middle">
                     <div
-                      className="flex min-h-[4.75rem] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-center"
+                      className={`flex ${
+                        hasCadence ? "min-h-[8.5rem]" : "min-h-[4.75rem]"
+                      } flex-col items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-center`}
                       style={{
                         background: heatColor(
                           cell.score,
@@ -109,7 +122,7 @@ export function HeatmapMatrixView({
                     >
                       <CellValue cell={cell} muted={palette.muted} />
                       <div
-                        className="text-[11px] leading-tight"
+                        className="text-[11px] leading-none whitespace-nowrap"
                         style={{
                           color: cell.lowSample ? palette.warn : palette.muted,
                         }}
@@ -118,7 +131,7 @@ export function HeatmapMatrixView({
                       </div>
                       {cell.lowSample ? (
                         <div
-                          className="text-[10px] leading-tight"
+                          className="text-[10px] leading-none whitespace-nowrap"
                           style={{ color: palette.warn }}
                         >
                           low sample
@@ -143,8 +156,8 @@ function CellValue({ cell, muted }: { cell: HeatmapCell; muted: string }) {
   if (cell.indicator === "posting_cadence" && cell.activity) {
     const max = Math.max(...cell.activity.buckets.map((bucket) => bucket.value), 1);
     return (
-      <div className="flex w-full flex-col items-center gap-1">
-        <div className="flex h-8 items-end gap-0.5">
+      <div className="flex w-full flex-col items-center gap-2">
+        <div className="flex h-9 items-end justify-center gap-0.5">
           {cell.activity.buckets.map((bucket) => (
             <div
               key={bucket.label}
@@ -153,15 +166,20 @@ function CellValue({ cell, muted }: { cell: HeatmapCell; muted: string }) {
             >
               <div
                 className="w-full rounded-sm bg-current opacity-80"
-                style={{ height: `${Math.max(3, (bucket.value / max) * 28)}px` }}
+                style={{ height: `${Math.max(3, (bucket.value / max) * 32)}px` }}
               />
             </div>
           ))}
         </div>
-        <div className="text-[10px] leading-none" style={{ color: muted }}>
+        <div
+          className="text-[10px] leading-none tracking-wide whitespace-nowrap"
+          style={{ color: muted }}
+        >
           {cell.activity.buckets.map((bucket) => bucket.label[0]).join(" ")}
         </div>
-        <div className="text-xs font-semibold">Peak {cell.activity.peakLabel}</div>
+        <div className="text-xs font-semibold leading-none whitespace-nowrap">
+          Peak {cell.activity.peakLabel}
+        </div>
       </div>
     );
   }

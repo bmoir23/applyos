@@ -206,6 +206,86 @@ describe("svg renderer", () => {
     expect(svg).toContain("utm_medium=heatmap");
     expect(svg).not.toContain("utm_medium=heat…");
   });
+
+  it("keeps cadence peak labels, sample size, and bars from overlapping", () => {
+    const params = {
+      ...DEFAULT_HEATMAP_PARAMS,
+      workMode: "remote" as const,
+      indicators: [...INDICATORS],
+    };
+    const postings = loadFixturePostings(params);
+    const matrix = scoreHeatmapMatrix(postings, params, {
+      asOf: FIXTURE_AS_OF,
+    });
+    const snapshot: HeatmapSnapshot = {
+      id: "22222222-2222-2222-2222-222222222222",
+      slug: "software-engineer-saas-remote-cadence",
+      params,
+      matrix,
+      takeaways: fixtureSummarizer({
+        params,
+        matrix,
+        slug: "software-engineer-saas-remote-cadence",
+      }),
+      createdAt: FIXTURE_AS_OF,
+    };
+    const svg = renderHeatmapSvg(snapshot);
+    const peaks = [
+      ...svg.matchAll(
+        /<text x="([\d.]+)" y="([\d.]+)"[^>]*>Peak ([^<]+)<\/text>/g,
+      ),
+    ];
+    expect(peaks.length).toBeGreaterThan(0);
+    const bars = [
+      ...svg.matchAll(
+        /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="1" fill="[^"]+" opacity="0.85" \/>/g,
+      ),
+    ];
+    expect(bars.length).toBeGreaterThan(0);
+
+    for (const peak of peaks) {
+      const peakX = Number(peak[1]);
+      const peakY = Number(peak[2]);
+      const nearbyBars = bars.filter((bar) => {
+        const barX = Number(bar[1]);
+        const barBottom = Number(bar[2]) + Number(bar[4]);
+        return Math.abs(barX - peakX) < 70 && barBottom <= peakY && peakY - barBottom < 40;
+      });
+      expect(nearbyBars.length).toBeGreaterThan(0);
+      const lowestBarBottom = Math.max(
+        ...nearbyBars.map((bar) => Number(bar[2]) + Number(bar[4])),
+      );
+      expect(peakY - lowestBarBottom).toBeGreaterThanOrEqual(12);
+
+      const nLabels = [
+        ...svg.matchAll(
+          new RegExp(
+            `<text x="${peak[1]}" y="([\\d.]+)"[^>]*>n=\\d+</text>`,
+            "g",
+          ),
+        ),
+      ]
+        .map((match) => Number(match[1]))
+        .filter((y) => y > peakY && y - peakY < 24);
+      expect(nLabels).toHaveLength(1);
+      const nY = nLabels[0] ?? 0;
+      expect(nY - peakY).toBeGreaterThanOrEqual(12);
+
+      const lowLabels = [
+        ...svg.matchAll(
+          new RegExp(
+            `<text x="${peak[1]}" y="([\\d.]+)"[^>]*>low sample</text>`,
+            "g",
+          ),
+        ),
+      ]
+        .map((match) => Number(match[1]))
+        .filter((y) => y > nY && y - nY < 20);
+      if (lowLabels.length > 0) {
+        expect(lowLabels[0] - nY).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
 });
 
 describe("cache and rate limit", () => {
