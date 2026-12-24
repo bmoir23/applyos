@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Show, SignUpButton } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/button";
+import { isClerkBrowserEnabled } from "@/lib/clerk-browser";
 
 export default function MarketingHomePage() {
   return (
@@ -25,22 +26,43 @@ export default function MarketingHomePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Show when="signed-out">
-            <SignUpButton mode="modal">
-              <Button size="lg">Start free</Button>
-            </SignUpButton>
-          </Show>
-          <Show when="signed-in">
-            <Button render={<Link href="/dashboard" />} size="lg">
-              Go to dashboard
+          {isClerkBrowserEnabled() ? (
+            <>
+              <Show when="signed-out">
+                <SignUpButton mode="modal">
+                  <Button size="lg">Start free</Button>
+                </SignUpButton>
+              </Show>
+              <Show when="signed-in">
+                <Button
+                  nativeButton={false}
+                  render={<Link href="/dashboard" />}
+                  size="lg"
+                >
+                  Go to dashboard
+                </Button>
+              </Show>
+            </>
+          ) : (
+            <Button nativeButton={false} render={<Link href="/sign-up" />} size="lg">
+              Start free
             </Button>
-          </Show>
+          )}
           <Button
+            nativeButton={false}
             render={<Link href="/sign-in" />}
             variant="outline"
             size="lg"
           >
             Sign in
+          </Button>
+          <Button
+            nativeButton={false}
+            render={<Link href="/heatmap" />}
+            variant="outline"
+            size="lg"
+          >
+            Hiring heatmap
           </Button>
         </div>
         <ul className="grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">

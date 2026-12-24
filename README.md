@@ -62,6 +62,9 @@ architecture decisions.
 - Hired unlocks ApplyOS Tribes and post-hire milestones.
 - n8n workflows call signed machine APIs; Next.js remains the Neon write
   boundary.
+- Public Hiring Signal Heatmap Generator at `/heatmap`, with share pages at
+  `/h/[slug]`. Defaults to fixture snapshots unless live Firecrawl is explicitly
+  enabled.
 
 ## AI configuration
 
