@@ -74,9 +74,10 @@ export const INDICATOR_META: Record<
   posting_cadence: {
     label: "Posting cadence",
     shortLabel: "Cadence",
-    unit: "/wk",
+    unit: "weekday",
     higherIsWorse: false,
-    description: "Sampled listings per week across the observation window.",
+    description:
+      "Day-of-week posting activity from public listing dates. Not a single weekly rate.",
   },
 };
 
@@ -93,7 +94,11 @@ export const DEFAULT_INDICATORS: IndicatorId[] = [
   "ghost_risk_index",
   "response_latency_days",
   "stale_listing_rate",
+  "repost_churn",
   "comp_transparency",
   "fresh_req_ratio",
   "apply_friction",
+  "posting_cadence",
 ];
+
+export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;

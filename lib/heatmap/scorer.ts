@@ -7,9 +7,11 @@ import {
   MIN_CELL_SAMPLE,
   MIN_TOTAL_SAMPLE,
   STALE_LISTING_DAYS,
+  WEEKDAY_LABELS,
 } from "@/lib/heatmap/constants";
 import type {
   ConfidenceLevel,
+  HeatmapActivity,
   HeatmapCell,
   HeatmapMatrix,
   HeatmapParams,
@@ -117,6 +119,8 @@ function scoreCell(
   }
 
   const raw = aggregateIndicator(indicator, jobs, asOfMs);
+  const activity =
+    indicator === "posting_cadence" ? weekdayActivity(jobs) : undefined;
   return {
     indicator,
     raw,
@@ -127,6 +131,28 @@ function scoreCell(
     caveat: lowSample
       ? `Low sample (n=${n}). Treat as directional only.`
       : INDICATOR_META[indicator].description,
+    ...(activity ? { activity } : {}),
+  };
+}
+
+export function weekdayActivity(jobs: JobPostingSignal[]): HeatmapActivity {
+  const counts = [0, 0, 0, 0, 0, 0, 0];
+  for (const job of jobs) {
+    const day = new Date(job.postedAt).getUTCDay();
+    const index = day === 0 ? 6 : day - 1;
+    counts[index] += 1;
+  }
+  const buckets = WEEKDAY_LABELS.map((label, index) => ({
+    label,
+    value: counts[index] ?? 0,
+  }));
+  const peak = buckets.reduce((best, bucket) =>
+    bucket.value > best.value ? bucket : best,
+  );
+  return {
+    kind: "weekday",
+    peakLabel: peak.value > 0 ? peak.label : "—",
+    buckets,
   };
 }
 
@@ -168,9 +194,9 @@ function aggregateIndicator(
     case "apply_friction":
       return round1(mean(jobs.map((job) => job.applyStepsEstimate)));
     case "posting_cadence": {
-      const ages = jobs.map((job) => listingAgeDays(job, asOfMs));
-      const windowDays = Math.max(7, Math.max(...ages, 7));
-      return round1((jobs.length / windowDays) * 7);
+      const activity = weekdayActivity(jobs);
+      const peak = Math.max(...activity.buckets.map((bucket) => bucket.value), 0);
+      return peak;
     }
     default: {
       const exhaustive: never = indicator;
@@ -193,7 +219,7 @@ function normalizeIndicator(indicator: IndicatorId, raw: number): number {
     case "apply_friction":
       return clamp((raw / 8) * 100, 0, 100);
     case "posting_cadence":
-      return clamp((raw / 3) * 100, 0, 100);
+      return clamp((raw / 4) * 100, 0, 100);
     default: {
       const exhaustive: never = indicator;
       return exhaustive;

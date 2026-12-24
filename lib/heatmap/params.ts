@@ -146,7 +146,8 @@ function parseIndicatorList(value: string | undefined): IndicatorId[] {
 }
 
 function uniqueIndicators(indicators: IndicatorId[]): IndicatorId[] {
-  return [...new Set(indicators)];
+  const selected = new Set(indicators);
+  return INDICATORS.filter((indicator) => selected.has(indicator));
 }
 
 function first(

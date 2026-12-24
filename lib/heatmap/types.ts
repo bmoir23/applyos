@@ -62,6 +62,17 @@ export type JobPostingSignal = {
 
 export type ConfidenceLevel = "high" | "medium" | "low" | "insufficient";
 
+export type HeatmapActivityBucket = {
+  label: string;
+  value: number;
+};
+
+export type HeatmapActivity = {
+  kind: "weekday";
+  peakLabel: string;
+  buckets: HeatmapActivityBucket[];
+};
+
 export type HeatmapCell = {
   indicator: IndicatorId;
   raw: number | null;
@@ -70,6 +81,7 @@ export type HeatmapCell = {
   confidence: ConfidenceLevel;
   lowSample: boolean;
   caveat: string;
+  activity?: HeatmapActivity;
 };
 
 export type HeatmapRow = {

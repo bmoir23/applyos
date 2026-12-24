@@ -18,13 +18,15 @@ import {
   estimateResponseLatencyDays,
   scoreHeatmapMatrix,
   scorePostingGhostRisk,
+  weekdayActivity,
 } from "@/lib/heatmap/scorer";
 import { fixtureSummarizer } from "@/lib/heatmap/summarizer";
-import { renderHeatmapSvg } from "@/lib/heatmap/svg";
-import type {
-  HeatmapParams,
-  HeatmapSnapshot,
-  JobPostingSignal,
+import { renderHeatmapSvg, wrapFooterUrl } from "@/lib/heatmap/svg";
+import {
+  INDICATORS,
+  type HeatmapParams,
+  type HeatmapSnapshot,
+  type JobPostingSignal,
 } from "@/lib/heatmap/types";
 
 describe("heatmap params", () => {
@@ -108,6 +110,48 @@ describe("heuristic scorer", () => {
     expect(matrix.rows[0]?.cells[0]?.n).toBeGreaterThan(0);
     expect(matrix.disclaimer).toMatch(/not verified ATS telemetry/i);
   });
+
+  it("keeps every selected indicator, including repost churn", () => {
+    const params = {
+      ...DEFAULT_HEATMAP_PARAMS,
+      indicators: [...INDICATORS],
+    };
+    const postings = loadFixturePostings(params);
+    const matrix = scoreHeatmapMatrix(postings, params, {
+      asOf: FIXTURE_AS_OF,
+      sourceMode: "fixture",
+    });
+    expect(matrix.indicators).toEqual([...INDICATORS]);
+    expect(matrix.columnMeta.map((column) => column.id)).toEqual([...INDICATORS]);
+    expect(matrix.rows[0]?.cells.map((cell) => cell.indicator)).toEqual([
+      ...INDICATORS,
+    ]);
+    expect(matrix.indicators).toContain("repost_churn");
+  });
+
+  it("renders posting cadence as weekday activity", () => {
+    const postings = loadFixturePostings(DEFAULT_HEATMAP_PARAMS);
+    const activity = weekdayActivity(postings);
+    expect(activity.kind).toBe("weekday");
+    expect(activity.buckets).toHaveLength(7);
+    expect(activity.buckets.map((bucket) => bucket.label)).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+    const matrix = scoreHeatmapMatrix(postings, DEFAULT_HEATMAP_PARAMS, {
+      asOf: FIXTURE_AS_OF,
+    });
+    const cadence = matrix.rows[0]?.cells.find(
+      (cell) => cell.indicator === "posting_cadence",
+    );
+    expect(cadence?.activity?.buckets).toHaveLength(7);
+    expect(cadence?.activity?.peakLabel).toBeTruthy();
+  });
 });
 
 describe("fixture summarizer", () => {
@@ -151,6 +195,16 @@ describe("svg renderer", () => {
     expect(svg).toContain('height="627"');
     expect(svg).toContain("applyos.me");
     expect(svg).toContain("not ATS telemetry");
+    expect(svg).toContain("Pinemetric");
+    expect(svg).toContain("Harborstack");
+    expect(svg).toContain("Northline");
+    expect(svg).not.toContain("Pineme…");
+    const share =
+      "https://applyos.me/h/software-engineer-saas-any-abcd1234?utm_source=linkedin&utm_medium=heatmap";
+    expect(wrapFooterUrl(share, 92).join("")).toBe(share);
+    expect(svg).toContain("utm_source=linkedin");
+    expect(svg).toContain("utm_medium=heatmap");
+    expect(svg).not.toContain("utm_medium=heat…");
   });
 });
 

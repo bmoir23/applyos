@@ -3,6 +3,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { Toaster } from "@/components/ui/sonner";
+import { isClerkBrowserEnabled } from "@/lib/clerk-browser";
 
 import "./globals.css";
 
@@ -30,21 +31,29 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const document = (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col font-sans">
+        {children}
+        <Toaster />
+      </body>
+    </html>
+  );
+
+  if (!isClerkBrowserEnabled()) {
+    return document;
+  }
+
   return (
     <ClerkProvider
       afterSignOutUrl="/"
       signInFallbackRedirectUrl="/dashboard"
       signUpFallbackRedirectUrl="/dashboard"
     >
-      <html
-        lang="en"
-        className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-      >
-        <body className="min-h-full flex flex-col font-sans">
-          {children}
-          <Toaster />
-        </body>
-      </html>
+      {document}
     </ClerkProvider>
   );
 }

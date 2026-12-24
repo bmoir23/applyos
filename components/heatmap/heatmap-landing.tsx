@@ -8,7 +8,7 @@ import type { HeatmapSnapshot } from "@/lib/heatmap/types";
 
 export function HeatmapLanding({ snapshot }: { snapshot: HeatmapSnapshot }) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10 md:px-10">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-10 md:px-10">
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
           applyos.me

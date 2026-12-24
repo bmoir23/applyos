@@ -1,19 +1,21 @@
 import { INDICATOR_META } from "@/lib/heatmap/constants";
 import { formatDimensions, heatColor, THEME_PALETTES } from "@/lib/heatmap/colors";
 import { buildPublicHeatmapUrl } from "@/lib/heatmap/params";
-import type { HeatmapSnapshot } from "@/lib/heatmap/types";
+import type { HeatmapCell, HeatmapSnapshot } from "@/lib/heatmap/types";
 
 export function renderHeatmapSvg(snapshot: HeatmapSnapshot): string {
   const { width, height } = formatDimensions(snapshot.params.format);
   const palette = THEME_PALETTES[snapshot.params.theme];
   const pad = snapshot.params.format === "portrait" ? 48 : 36;
   const headerH = snapshot.params.format === "portrait" ? 168 : 118;
-  const footerH = 72;
+  const share = buildPublicHeatmapUrl(snapshot.slug, snapshot.params);
+  const shareLines = wrapFooterUrl(share, snapshot.params.format === "portrait" ? 62 : 92);
+  const footerH = 56 + shareLines.length * 16;
   const rows = snapshot.matrix.rows;
   const cols = snapshot.matrix.indicators;
   const tableTop = headerH;
   const tableHeight = height - headerH - footerH;
-  const labelW = snapshot.params.format === "portrait" ? 168 : 150;
+  const labelW = snapshot.params.format === "portrait" ? 188 : 168;
   const colW = cols.length
     ? (width - pad * 2 - labelW) / cols.length
     : width - pad * 2;
@@ -22,20 +24,15 @@ export function renderHeatmapSvg(snapshot: HeatmapSnapshot): string {
   const cells = rows
     .map((row, rowIndex) => {
       const y = tableTop + 36 + rowIndex * rowH;
-      const label = escapeXml(truncate(row.label, 16));
-      const rowLabel = `<text x="${pad}" y="${y + rowH / 2 + 5}" fill="${palette.foreground}" font-size="16" font-family="DejaVu Sans, sans-serif">${label}</text>`;
+      const rowLabel = `<text x="${pad}" y="${y + rowH / 2 + 5}" fill="${palette.foreground}" font-size="15" font-family="DejaVu Sans, sans-serif">${escapeXml(row.label)}</text>`;
       const cellRects = row.cells
         .map((cell, colIndex) => {
           const x = pad + labelW + colIndex * colW;
           const meta = INDICATOR_META[cell.indicator];
           const fill = heatColor(cell.score, meta.higherIsWorse, snapshot.params.theme);
-          const value =
-            cell.raw == null ? "—" : formatCellValue(cell.raw, cell.indicator);
-          const nMark = cell.lowSample ? ` n=${cell.n}!` : ` n=${cell.n}`;
           return `
             <rect x="${x + 4}" y="${y + 4}" width="${colW - 8}" height="${rowH - 8}" rx="8" fill="${fill}" stroke="${palette.cellBorder}" />
-            <text x="${x + colW / 2}" y="${y + rowH / 2}" text-anchor="middle" fill="${palette.foreground}" font-size="16" font-family="DejaVu Sans, sans-serif">${escapeXml(value)}</text>
-            <text x="${x + colW / 2}" y="${y + rowH / 2 + 16}" text-anchor="middle" fill="${palette.muted}" font-size="11" font-family="DejaVu Sans, sans-serif">${escapeXml(nMark)}</text>
+            ${renderSvgCell(cell, x, y, colW, rowH, palette.foreground, palette.muted, palette.warn)}
           `;
         })
         .join("");
@@ -54,8 +51,13 @@ export function renderHeatmapSvg(snapshot: HeatmapSnapshot): string {
     ? `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="${palette.warn}" font-size="28" font-family="DejaVu Sans, sans-serif">Insufficient sample size—broaden filters</text>`
     : "";
 
-  const share = buildPublicHeatmapUrl(snapshot.slug, snapshot.params);
   const subtitle = `${snapshot.params.role} · ${snapshot.params.industry} · ${snapshot.params.workMode} · n=${snapshot.matrix.totalN}`;
+  const shareText = shareLines
+    .map(
+      (line, index) =>
+        `<text x="${pad}" y="${height - 18 - (shareLines.length - 1 - index) * 16}" fill="${palette.brand}" font-size="11" font-family="DejaVu Sans, sans-serif">${escapeXml(line)}</text>`,
+    )
+    .join("");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
@@ -68,9 +70,46 @@ export function renderHeatmapSvg(snapshot: HeatmapSnapshot): string {
   ${headers}
   ${cells}
   ${empty}
-  <text x="${pad}" y="${height - 40}" fill="${palette.muted}" font-size="12" font-family="DejaVu Sans, sans-serif">Public listing heuristics · sample size labeled on every cell · ApplyOS methodology</text>
-  <text x="${pad}" y="${height - 20}" fill="${palette.brand}" font-size="12" font-family="DejaVu Sans, sans-serif">${escapeXml(truncate(share, snapshot.params.format === "portrait" ? 78 : 96))}</text>
+  <text x="${pad}" y="${height - 18 - shareLines.length * 16}" fill="${palette.muted}" font-size="12" font-family="DejaVu Sans, sans-serif">Public listing heuristics · sample size labeled on every cell · ApplyOS methodology</text>
+  ${shareText}
 </svg>`;
+}
+
+function renderSvgCell(
+  cell: HeatmapCell,
+  x: number,
+  y: number,
+  colW: number,
+  rowH: number,
+  foreground: string,
+  muted: string,
+  warn: string,
+): string {
+  const nColor = cell.lowSample ? warn : muted;
+  const nLabel = cell.lowSample ? `n=${cell.n} low` : `n=${cell.n}`;
+  if (cell.indicator === "posting_cadence" && cell.activity) {
+    const max = Math.max(...cell.activity.buckets.map((bucket) => bucket.value), 1);
+    const barW = Math.max(4, (colW - 28) / 7 - 2);
+    const bars = cell.activity.buckets
+      .map((bucket, index) => {
+        const barH = Math.max(3, (bucket.value / max) * Math.min(22, rowH / 3));
+        const bx = x + 12 + index * (barW + 2);
+        const by = y + rowH / 2 - 6 - barH;
+        return `<rect x="${bx}" y="${by}" width="${barW}" height="${barH}" rx="1" fill="${foreground}" opacity="0.85" />`;
+      })
+      .join("");
+    return `
+      ${bars}
+      <text x="${x + colW / 2}" y="${y + rowH / 2 + 10}" text-anchor="middle" fill="${foreground}" font-size="11" font-family="DejaVu Sans, sans-serif">Peak ${escapeXml(cell.activity.peakLabel)}</text>
+      <text x="${x + colW / 2}" y="${y + rowH / 2 + 24}" text-anchor="middle" fill="${nColor}" font-size="10" font-family="DejaVu Sans, sans-serif">${escapeXml(nLabel)}</text>
+    `;
+  }
+
+  const value = cell.raw == null ? "—" : formatCellValue(cell.raw, cell.indicator);
+  return `
+    <text x="${x + colW / 2}" y="${y + rowH / 2 - 2}" text-anchor="middle" fill="${foreground}" font-size="16" font-family="DejaVu Sans, sans-serif">${escapeXml(value)}</text>
+    <text x="${x + colW / 2}" y="${y + rowH / 2 + 16}" text-anchor="middle" fill="${nColor}" font-size="11" font-family="DejaVu Sans, sans-serif">${escapeXml(nLabel)}</text>
+  `;
 }
 
 function watermark(width: number, height: number, stroke: string): string {
@@ -94,8 +133,21 @@ function formatCellValue(
   return String(raw);
 }
 
-function truncate(value: string, max: number): string {
-  return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
+export function wrapFooterUrl(value: string, maxChars: number): string[] {
+  if (value.length <= maxChars) return [value];
+  const lines: string[] = [];
+  let remaining = value;
+  while (remaining.length > maxChars) {
+    let splitAt = remaining.lastIndexOf("&", maxChars);
+    if (splitAt < Math.floor(maxChars / 2)) {
+      splitAt = remaining.lastIndexOf("/", maxChars);
+    }
+    if (splitAt < Math.floor(maxChars / 2)) splitAt = maxChars;
+    lines.push(remaining.slice(0, splitAt));
+    remaining = remaining.slice(splitAt);
+  }
+  if (remaining) lines.push(remaining);
+  return lines;
 }
 
 function escapeXml(value: string): string {

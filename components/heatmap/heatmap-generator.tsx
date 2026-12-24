@@ -47,9 +47,12 @@ export function HeatmapGenerator({
 
   function toggleIndicator(indicator: IndicatorId, checked: boolean) {
     setParams((current) => {
-      const next = checked
-        ? [...current.indicators, indicator]
-        : current.indicators.filter((item) => item !== indicator);
+      const selected = new Set(
+        checked
+          ? [...current.indicators, indicator]
+          : current.indicators.filter((item) => item !== indicator),
+      );
+      const next = INDICATORS.filter((item) => selected.has(item));
       return {
         ...current,
         indicators: next.length > 0 ? next : current.indicators,
@@ -83,7 +86,7 @@ export function HeatmapGenerator({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10 md:px-10">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-10 md:px-10">
       <div className="flex flex-col gap-3">
         <p className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
           applyos.me · organic LinkedIn tool

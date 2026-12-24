@@ -2,7 +2,7 @@
 
 import { INDICATOR_META } from "@/lib/heatmap/constants";
 import { heatColor, THEME_PALETTES } from "@/lib/heatmap/colors";
-import type { HeatmapMatrix, HeatmapTheme } from "@/lib/heatmap/types";
+import type { HeatmapCell, HeatmapMatrix, HeatmapTheme } from "@/lib/heatmap/types";
 
 export function HeatmapMatrixView({
   matrix,
@@ -32,6 +32,8 @@ export function HeatmapMatrixView({
     );
   }
 
+  const minWidth = 168 + matrix.columnMeta.length * 108;
+
   return (
     <div
       className="overflow-x-auto rounded-xl border p-4"
@@ -58,14 +60,19 @@ export function HeatmapMatrixView({
         </div>
         <Legend theme={theme} />
       </div>
-      <table className="w-full min-w-[720px] border-separate border-spacing-1 text-sm">
+      <table
+        className="w-full border-separate border-spacing-1 text-sm"
+        style={{ minWidth }}
+      >
         <thead>
           <tr>
-            <th className="px-2 py-2 text-left font-medium">Company</th>
+            <th className="min-w-40 px-2 py-2 text-left font-medium whitespace-nowrap">
+              Company
+            </th>
             {matrix.columnMeta.map((column) => (
               <th
                 key={column.id}
-                className="px-2 py-2 text-center font-medium"
+                className="min-w-[6.5rem] px-1 py-2 text-center font-medium whitespace-nowrap"
                 title={column.description}
               >
                 {INDICATOR_META[column.id].shortLabel}
@@ -76,7 +83,7 @@ export function HeatmapMatrixView({
         <tbody>
           {matrix.rows.map((row) => (
             <tr key={row.key}>
-              <th className="px-2 py-2 text-left font-medium">
+              <th className="min-w-40 px-2 py-2 text-left align-middle font-medium whitespace-nowrap">
                 {row.label}
                 <span
                   className="ml-2 text-xs font-normal"
@@ -88,9 +95,9 @@ export function HeatmapMatrixView({
               {row.cells.map((cell) => {
                 const meta = INDICATOR_META[cell.indicator];
                 return (
-                  <td key={cell.indicator} className="p-0">
+                  <td key={cell.indicator} className="p-0 align-middle">
                     <div
-                      className="rounded-lg px-2 py-3 text-center"
+                      className="flex min-h-[4.75rem] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-center"
                       style={{
                         background: heatColor(
                           cell.score,
@@ -100,18 +107,23 @@ export function HeatmapMatrixView({
                       }}
                       title={`${meta.label}: ${cell.raw ?? "—"} · n=${cell.n} · ${cell.confidence}. ${cell.caveat}`}
                     >
-                      <div className="font-semibold">
-                        {formatCell(cell.raw, cell.indicator)}
-                      </div>
+                      <CellValue cell={cell} muted={palette.muted} />
                       <div
-                        className="text-[11px]"
+                        className="text-[11px] leading-tight"
                         style={{
                           color: cell.lowSample ? palette.warn : palette.muted,
                         }}
                       >
                         n={cell.n}
-                        {cell.lowSample ? " · low sample" : ""}
                       </div>
+                      {cell.lowSample ? (
+                        <div
+                          className="text-[10px] leading-tight"
+                          style={{ color: palette.warn }}
+                        >
+                          low sample
+                        </div>
+                      ) : null}
                     </div>
                   </td>
                 );
@@ -123,6 +135,40 @@ export function HeatmapMatrixView({
       <p className="mt-4 text-xs" style={{ color: palette.muted }}>
         {matrix.disclaimer}
       </p>
+    </div>
+  );
+}
+
+function CellValue({ cell, muted }: { cell: HeatmapCell; muted: string }) {
+  if (cell.indicator === "posting_cadence" && cell.activity) {
+    const max = Math.max(...cell.activity.buckets.map((bucket) => bucket.value), 1);
+    return (
+      <div className="flex w-full flex-col items-center gap-1">
+        <div className="flex h-8 items-end gap-0.5">
+          {cell.activity.buckets.map((bucket) => (
+            <div
+              key={bucket.label}
+              className="flex w-2 flex-col items-center justify-end"
+              title={`${bucket.label}: ${bucket.value}`}
+            >
+              <div
+                className="w-full rounded-sm bg-current opacity-80"
+                style={{ height: `${Math.max(3, (bucket.value / max) * 28)}px` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="text-[10px] leading-none" style={{ color: muted }}>
+          {cell.activity.buckets.map((bucket) => bucket.label[0]).join(" ")}
+        </div>
+        <div className="text-xs font-semibold">Peak {cell.activity.peakLabel}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="font-semibold leading-tight">
+      {formatCell(cell.raw, cell.indicator)}
     </div>
   );
 }
